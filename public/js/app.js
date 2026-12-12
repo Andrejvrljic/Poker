@@ -151,7 +151,8 @@ function wsLobby() {
         peers() { return r._peers; },
         onPeers(fn) { r._ls.add(fn); setTimeout(() => fn({ peers: r._peers }), 0); return () => r._ls.delete(fn); },
         connected() { return conn; },
-        async leave() { send({ t: 'leave', room: name }); rooms.delete(name); }
+        async leave() { send({ t: 'leave', room: name }); rooms.delete(name); },
+        forget() { send({ t: 'drop', room: name }); }
       };
       rooms.set(name, r); send({ t: 'join', room: name });
       return r;
@@ -168,7 +169,7 @@ function wsLobby() {
         if (m.t === 'hello') { me = m.peer; return; }
         if (m.t === 'peers') {
           const r = rooms.get(m.room); if (!r || !Array.isArray(m.peers)) return;
-          r._peers = Object.freeze(m.peers.map(p => ({ peer: p.peer, presence: p.presence || {}, isMe: p.peer === me, sameTab: p.peer === me, kind: 'viewer', guest: false })));
+          r._peers = Object.freeze(m.peers.map(p => ({ peer: p.peer, presence: p.presence || {}, isMe: p.peer === me, sameTab: p.peer === me, kind: 'viewer', guest: false, offline: !!p.offline })));
           r._ls.forEach(f => f({ peers: r._peers }));
         }
       };
@@ -425,6 +426,7 @@ function renderPanel(G) {
   if (S.mode === 'host' && G.turn >= 0 && G.turn !== me && G.P[G.turn] && !S.guests.has(G.P[G.turn].id)) {
     status += ` <button class="btn sm" data-a="forseat">Für ${esc(G.P[G.turn].name)} ${num(G.curBet) - num(G.P[G.turn].bet) > 0 ? 'aussteigen' : 'checken'}</button>`;
   }
+  if (S.mode === 'guest' && !S.hostOnline) status = 'Der Gastgeber ist gerade nicht verbunden. Das Spiel geht weiter, sobald er zurück ist.';
   h += `<p class="status">${status}</p>`;
 
   if (p.st === 'in') {
@@ -609,7 +611,7 @@ $('#modal').addEventListener('click', ev => {
   }
   if (ev.target.closest('[data-oendyes]')) {
     if (S.mode === 'local') store.del('pk_local');
-    if (S.mode === 'host') { store.del('pk_host'); S.G = null; hostPublish(); }
+    if (S.mode === 'host') { store.del('pk_host'); S.G = null; if (S.room && S.room.forget) S.room.forget(); }
     closeModal(); goHome();
   }
   if (ev.target.closest('[data-leaveyes]')) { closeModal(); goHome(); }
@@ -876,8 +878,8 @@ async function guestPeers() {
   if (S.mode !== 'guest' || !S.room) return;
   const peers = S.room.peers();
   const host = peers.find(p => !p.sameTab && p.presence && p.presence.r === 'h' && p.presence.s && typeof p.presence.s === 'object');
-  if (!host) { S.hostOnline = false; if (S.screen === 'wait') renderWait(); else if (S.screen === 'game') toast('Der Gastgeber ist gerade nicht verbunden …'); return; }
-  S.hostOnline = true;
+  if (!host) { const was = S.hostOnline; S.hostOnline = false; if (S.screen === 'wait') renderWait(); else if (S.screen === 'game') { if (was) toast('Der Gastgeber ist gerade nicht verbunden …'); render(); } return; }
+  S.hostOnline = !host.offline;
   const pr = host.presence, s = pr.s;
   if (s.ph !== 'lobby' && (!Array.isArray(s.P) || !s.cfg || !Array.isArray(s.cfg.den) || !Array.isArray(s.board))) return;
   S.PV = s; S.hostPk = typeof pr.k === 'string' ? pr.k : '';

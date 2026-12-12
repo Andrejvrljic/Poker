@@ -1,0 +1,21 @@
+# Cloudflare Worker für das Poker-Spiel.
+# Die Account-ID kommt aus der Umgebungsvariable CLOUDFLARE_ACCOUNT_ID (GitHub-Secret), nicht aus dieser Datei.
+name = "poker"
+main = "worker/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+# Die Seitendateien werden als Text in den Worker eingebaut.
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/public/js/*.js"]
+fallthrough = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "PokerHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PokerHub"]

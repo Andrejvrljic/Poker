@@ -6,7 +6,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const ROOT = __dirname;
+const ROOT = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 
 const server = http.createServer((req, res) => {
@@ -64,6 +64,7 @@ wss.on('connection', ws => {
       r.set(ws, m.p);
       broadcast(name);
     } else if (m.t === 'leave') leave(ws, name);
+    // 'drop' (Tisch löschen) braucht hier nichts: dieser Server speichert keine Tische.
   });
   ws.on('close', () => { for (const n of [...ws.rooms]) leave(ws, n); });
 });
