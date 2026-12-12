@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Texas Hold'em Poker</title>
+<meta name="claude:search" content="Texas Hold'em No-Limit Poker für 2 bis 6 Spieler, auf einem Gerät abwechselnd oder online auf verschiedenen Geräten. Man setzt, indem man Münzen antippt, die auf den grünen Filztisch gelegt werden, und die beste Hand wird angezeigt und rot umrandet. Der Gastgeber legt fest, wer wie viele Münzen welcher Sorte bekommt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#09120e;--bg2:#0f1b16;--ink:#f4efe4;--mut:#a7b6ab;--felt:#13704a;--felt2:#0a4a2f;--rail:#2b190e;--gold:#e9b730;--red:#ff2d3d;--line:#ffffff1f;--panel:#111b16}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:#ffffff12;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#ffffff1c}
+.btn.pri{background:var(--gold);color:#1b1305;border-color:transparent}
+.btn.pri:hover{background:#f6c845}
+.btn.red{background:#7d1b25;border-color:#ff4b5a55}
+.btn.red:hover{background:#972330}
+.btn:disabled{opacity:.42;cursor:default}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+input[type=text],input[type=number]{font-size:16px;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid #ffffff33;background:#0006;width:100%}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none;margin:0}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+label.chk input{width:22px;height:22px;accent-color:var(--gold)}
+h1,h2,h3{line-height:1.08;margin:0}
+.mut{color:var(--mut)}
+.screen{min-height:100dvh}
+
+/* ---------- Start ---------- */
+#home{display:grid;grid-template-rows:1fr auto;background:radial-gradient(120% 80% at 50% 30%,#1a8a5c 0,var(--felt2) 55%,#06291a 100%)}
+.hero{display:grid;place-items:center;padding:28px 18px 8px;text-align:center}
+.hero h1{font-size:clamp(40px,9vw,64px);font-weight:800;letter-spacing:-.02em}
+.hero p{margin:10px auto 0;max-width:46ch;color:#d7e7dc}
+.fan{position:relative;height:220px;width:300px;margin:6px auto 0}
+.fan .card{--cw:92px;position:absolute;left:50%;top:18px;transform-origin:50% 120%}
+.fan .chipstack{position:absolute;bottom:2px;display:grid}
+.menu{display:grid;gap:12px;width:min(440px,100%);margin:8px auto 0;padding:0 18px}
+.menu .btn{min-height:56px;font-size:18px}
+.netline{font-size:14px;color:#cfe3d6;text-align:center;margin:8px 0 0}
+.resume{display:grid;gap:8px;width:min(440px,100%);margin:14px auto 0;padding:0 18px}
+.foot{padding:18px;text-align:center;font-size:13px;color:#cfe3d6aa}
+
+.corner{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px 0;padding-top:calc(10px + env(safe-area-inset-top))}
+
+/* ---------- Setup ---------- */
+.page{max-width:900px;margin:0 auto;padding:18px 16px 120px}
+.page h2{font-size:clamp(30px,6vw,42px);font-weight:800;margin:6px 0 4px}
+.box{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px}
+.box h3{font-size:19px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.field span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.names{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper b{min-width:2ch;text-align:center;font-size:20px}
+.code{font-size:44px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
+.plist{display:grid;gap:6px;margin-top:8px}
+.plist div{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:#ffffff0d}
+.plist .dot{width:10px;height:10px;border-radius:50%;background:#4ade80;flex:none}
+.plist .dot.off{background:#6b7280}
+.plist .sp{flex:1}
+.ctab{overflow-x:auto}
+.ctab table{border-collapse:collapse;width:100%}
+.ctab th,.ctab td{padding:6px;text-align:center}
+.ctab td:first-child,.ctab th:first-child{text-align:left;white-space:nowrap}
+.ctab input{min-width:58px;text-align:center}
+.ctab .tot{font-weight:800;color:var(--gold);white-space:nowrap}
+.denh{display:grid;justify-items:center;gap:6px}
+.x{border:0;background:none;color:var(--mut);font-size:14px;min-height:28px}
+.errs{color:#ff8a94;margin-top:12px}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#09120e00,#09120e 35%);display:flex;justify-content:center;gap:10px}
+.sticky .btn{min-width:min(420px,100%);min-height:56px;font-size:18px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top))}
+
+/* ---------- Chips ---------- */
+.chip{--c:#d3263a;--t:#fff;--e:#fff;--s:52px;width:var(--s);height:var(--s);border-radius:50%;border:0;padding:0;position:relative;display:inline-grid;place-items:center;color:var(--t);font-weight:800;font-size:calc(var(--s)*.3);
+  background:radial-gradient(circle,var(--c) 0 44%,var(--e) 45% 48%,var(--c) 49% 64%,transparent 65%),repeating-conic-gradient(var(--e) 0 14deg,var(--c) 14deg 45deg);
+  box-shadow:0 3px 0 #0008,inset 0 0 0 1px #0005;flex:none;transition:transform .12s}
+.chip span{position:relative;line-height:1}
+button.chip:active{transform:scale(.9)}
+button.chip:disabled{filter:grayscale(.8) brightness(.5);cursor:default}
+.chip em{position:absolute;right:-6px;top:-6px;font-style:normal;font-size:12px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#0d0f0e;color:#fff;display:grid;place-items:center;border:1px solid #ffffff40}
+.pile{display:inline-flex;align-items:flex-end;gap:2px}
+.pile .col{display:flex;flex-direction:column-reverse}
+.pile .chip{--s:22px;font-size:0;box-shadow:0 1px 0 #000a}
+.pile .col .chip+.chip{margin-bottom:-17px}
+.amt{font-weight:800;font-size:14px;background:#000a;padding:1px 8px;border-radius:9px;white-space:nowrap}
+
+/* ---------- Karten ---------- */
+.card{--cw:52px;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12);background:linear-gradient(#fffdf8,#efe9dc);color:#17181c;position:relative;display:inline-grid;place-items:center;box-shadow:0 2px 6px #0008;font-weight:800;flex:none;transition:transform .25s,box-shadow .25s}
+.card b{position:absolute;left:calc(var(--cw)*.09);top:calc(var(--cw)*.05);font-size:calc(var(--cw)*.34);line-height:1;letter-spacing:-.04em}
+.card i{font-style:normal;font-size:calc(var(--cw)*.6);line-height:1;margin-top:calc(var(--cw)*.22)}
+.card.r{color:#d0182c}
+.card.back{background:repeating-linear-gradient(45deg,#8e1b2b 0 5px,#a72a3c 5px 10px);border:calc(var(--cw)*.07) solid #f5f0e6}
+.card.slot{background:#0000;border:2px dashed #ffffff2e;box-shadow:none}
+.card.ring{box-shadow:0 0 0 3px var(--red),0 0 18px 6px #ff2d3d99;transform:translateY(-5px);animation:pulse 1.6s ease-in-out infinite}
+.card.dim{filter:brightness(.55)}
+.card.new{animation:flip .45s ease-out both}
+@keyframes pulse{50%{box-shadow:0 0 0 3px var(--red),0 0 26px 10px #ff2d3d66}}
+@keyframes flip{from{transform:translateY(-30px) rotateY(90deg);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- Tisch ---------- */
+#game{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(100% 70% at 50% 35%,#16261f,var(--bg))}
+.bar{display:flex;align-items:center;gap:6px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top));border-bottom:1px solid var(--line);overflow-x:auto}
+.bar>*{flex:none}
+.bar b{font-size:17px;white-space:nowrap;margin-right:6px}
+.finfo{position:absolute;left:4px;top:2px;font-size:12px;color:var(--mut);z-index:3;max-width:60%}
+.bar .sp{flex:1 1 0}
+.bar .btn{min-height:38px;padding:6px 11px;font-size:14px;white-space:nowrap}
+#felt{position:relative;margin:8px 8px 4px;min-height:300px}
+.tbl{position:absolute;inset:9% 6%;border-radius:50%;background:radial-gradient(ellipse at 50% 42%,#1c8d5d 0,var(--felt) 38%,var(--felt2) 100%);box-shadow:0 0 0 clamp(10px,2.4vw,18px) var(--rail),0 0 0 calc(clamp(10px,2.4vw,18px) + 2px) #5a3a22,0 18px 40px #000c,inset 0 0 50px #0008}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;width:min(92%,440px)}
+.board{display:flex;gap:clamp(4px,1.2vw,8px);justify-content:center}
+.board .card{--cw:clamp(38px,10.5vw,66px)}
+.pot{display:flex;align-items:flex-end;gap:8px;min-height:30px}
+.pot .amt{font-size:16px;background:#0008}
+.street{font-size:13px;color:#d8ecdf;opacity:.85}
+.seat{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;width:clamp(84px,22vw,124px);z-index:2}
+.seat .sc{display:flex;gap:2px;height:44px;align-items:flex-end}
+.seat .sc .card{--cw:clamp(28px,7.5vw,40px)}
+.seat .sc .card+.card{margin-left:-10px}
+.plate{width:100%;background:#0b0f0dee;border:2px solid #ffffff22;border-radius:12px;padding:3px 8px;display:grid;text-align:center;line-height:1.2}
+.plate .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plate .stk{font-size:13px;color:var(--gold);font-weight:800}
+.seat.turn .plate{border-color:var(--gold);box-shadow:0 0 0 3px #e9b73055,0 0 18px #e9b73088}
+.seat.fold{opacity:.5}
+.seat.out{opacity:.3}
+.seat.win .plate{border-color:var(--red);box-shadow:0 0 18px #ff2d3d99}
+.tag{font-size:12px;line-height:1.25;background:#000c;border-radius:8px;padding:1px 7px;max-width:128px;text-align:center}
+.tag.hn{background:var(--red);color:#fff;font-weight:600}
+.tag.off{background:#555}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:flex-end;gap:4px;z-index:1}
+.bet.stg{opacity:.65;outline:2px dashed #ffffff88;outline-offset:3px;border-radius:8px}
+.dbtn{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#fffdf5;color:#111;font-weight:800;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 4px #000a;z-index:1}
+
+/* ---------- Spielerbereich ---------- */
+#panel{background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:58dvh;overflow-y:auto}
+.pin{width:100%;max-width:880px;margin:0 auto;display:grid;gap:8px}
+.mine{display:flex;gap:14px;align-items:center}
+.hole{display:flex;gap:8px;padding-top:6px}
+.hole .card{--cw:clamp(54px,15vw,74px)}
+.hinfo{display:grid;gap:2px}
+.badge{font-size:clamp(24px,6vw,32px);font-weight:800;line-height:1.05;color:#fff}
+.badge.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.6);color:var(--red)}60%{transform:scale(1.12)}}
+.hdesc{color:var(--mut);font-size:15px}
+.mystk{font-size:15px}
+.mystk b{color:var(--gold)}
+.tray{display:flex;flex-wrap:wrap;gap:10px;padding:6px 4px 0}
+.tray .chip{--s:clamp(44px,12vw,54px)}
+.staged{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:48px;padding:6px 10px;border-radius:14px;border:2px dashed #ffffff26;background:#0f5c3c55}
+.staged .chip{--s:36px}
+.staged .lbl{font-size:14px;color:#d4e8dc}
+.staged .sum{font-weight:800;font-size:18px;color:var(--gold);margin-left:auto}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acts .btn{min-height:52px;font-size:16px;padding:8px}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.quick .btn{flex:1 1 0;padding:6px 4px}
+.status{font-size:15px;color:#d4e8dc;text-align:center;margin:0}
+.status b{color:var(--gold)}
+.res{display:grid;gap:6px;background:#0007;border:1px solid var(--line);border-radius:14px;padding:12px}
+.res .w{font-size:18px}
+.res .w b{color:var(--gold)}
+.cover{display:grid;gap:12px;justify-items:center;text-align:center;padding:14px 8px}
+.cover h3{font-size:26px}
+.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* ---------- Dialoge ---------- */
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:50}
+.mbox{background:var(--bg2);border:1px solid var(--line);border-radius:18px;width:min(560px,100%);max-height:88dvh;overflow:auto;padding:18px}
+.mbox h3{font-size:24px;margin-bottom:12px}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.ranks{display:grid;gap:10px}
+.ranks div{display:grid;gap:4px}
+.ranks .mini{display:flex;gap:3px}
+.ranks .card{--cw:30px}
+.logl{display:grid;gap:4px;font-size:15px}
+.logl div{padding:4px 8px;border-radius:8px;background:#ffffff08}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#1d2622;border:1px solid var(--gold);padding:10px 16px;border-radius:12px;z-index:60;max-width:92vw;text-align:center;box-shadow:0 8px 24px #000a}
+claude-share,claude-people{flex:none}
+
+@media (min-width:900px){
+  #game{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
+  .bar{grid-column:1/3}
+  #panel{max-height:none;border-top:0;border-left:1px solid var(--line);align-content:start}
+}
+@media (max-height:700px) and (max-width:899px){#felt{min-height:250px}.hole .card{--cw:50px}.badge{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="screen" id="home" data-s="home">
+  <div>
+    <div class="corner"><claude-people></claude-people><claude-share></claude-share></div>
+    <div class="hero">
+      <div>
+        <div class="fan" aria-hidden="true">
+          <div class="card" style="transform:translateX(-80%) rotate(-14deg)"><b>A</b><i>♠</i></div>
+          <div class="card r" style="transform:translateX(-20%) rotate(10deg)"><b>A</b><i>♥</i></div>
+        </div>
+        <h1>Texas Hold'em</h1>
+        <p>No-Limit Poker für 2 bis 6 Spieler. Spielt abwechselnd auf einem Gerät oder online, jeder auf seinem eigenen Handy.</p>
+      </div>
+    </div>
+    <div class="menu">
+      <button class="btn pri" id="bLocal">Auf einem Gerät spielen</button>
+      <button class="btn" id="bHost">Online-Tisch eröffnen</button>
+      <button class="btn" id="bJoin">Online beitreten</button>
+      <p class="netline" id="netline">Online-Verbindung wird geprüft …</p>
+    </div>
+    <div class="resume" id="resume"></div>
+  </div>
+  <div class="foot">Tippe auf Münzen, um sie auf den Tisch zu legen. Deine beste Hand wird angezeigt und rot umrandet.</div>
+</section>
+
+<section class="screen" id="setup" data-s="setup" hidden></section>
+<section class="screen" id="join" data-s="join" hidden></section>
+<section class="screen" id="wait" data-s="wait" hidden></section>
+
+<section id="game" data-s="game" hidden>
+  <div class="bar">
+    <b>Hold'em</b><span class="sp"></span>
+    <button class="btn" data-open="log">Verlauf</button>
+    <button class="btn" data-open="ranks">Hände</button>
+    <button class="btn" data-open="owner" id="bOwner">Tisch</button>
+    <button class="btn" id="bSound">Ton an</button>
+    <button class="btn" id="bLeave">Menü</button>
+    <claude-share></claude-share><claude-people></claude-people>
+  </div>
+  <div id="felt"></div>
+  <section id="panel"><div class="pin" id="pin"></div></section>
+</section>
+
+<div id="modal" class="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
