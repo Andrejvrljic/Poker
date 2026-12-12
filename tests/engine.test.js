@@ -74,3 +74,28 @@ console.log('Alle Tests bestanden.');
   g.P.forEach((p, i) => assert.strictEqual(p.show, winners.has(i), 'nur Gewinner zeigen'));
   console.log('Showdown-Test bestanden.');
 }
+
+// Freie Regel: nach dem Flop reicht die kleinste Münze zum Setzen und zum Erhöhen
+{
+  const d10 = [10, 50, 100, 500];
+  let g = E.newGame({ den: d10, sb: 10, bb: 20 }, [0, 1].map(i => ({ id: 'p' + i, name: 'P' + i, ch: [10, 10, 10, 2] })));
+  E.startHand(g);
+  g = E.apply(g, g.turn, { t: 'call' }).G; g = E.apply(g, g.turn, { t: 'check' }).G; // Flop
+  assert.strictEqual(g.street, 1);
+  let r = E.apply(g, g.turn, { t: 'put', ch: [1, 0, 0, 0] }); assert(!r.err, r.err); g = r.G; // setzt 10
+  r = E.apply(g, g.turn, { t: 'put', ch: [2, 0, 0, 0] }); assert(!r.err, r.err); g = r.G;   // erhöht auf 20
+  assert.strictEqual(g.curBet, 20);
+  // 500 gesetzt -> Gegner darf auf 510 erhöhen
+  g = E.apply(g, g.turn, { t: 'put', ch: [1, 0, 0, 1] }).G; // 10 + 500 = auf 520
+  r = E.apply(g, g.turn, { t: 'put', ch: [1, 0, 0, 1] }); assert(!r.err, r.err); // mitgehen 500 + 10 mehr
+  assert.strictEqual(r.G.curBet, 530);
+  console.log('Freie-Regel-Test bestanden.');
+}
+// Offizielle Regel bleibt verfügbar
+{
+  let g = E.newGame({ den, sb: 5, bb: 10, free: false }, [0, 1].map(i => ({ id: 'p' + i, name: 'P' + i, ch: [0, 0, 0, 10, 0] })));
+  E.startHand(g);
+  g = E.apply(g, g.turn, { t: 'call' }).G; g = E.apply(g, g.turn, { t: 'check' }).G;
+  assert(E.apply(E.clone(g), g.turn, { t: 'put', ch: [5, 0, 0, 0, 0] }).err, 'Einsatz unter Big Blind muss verboten sein');
+  console.log('Offizielle-Regel-Test bestanden.');
+}

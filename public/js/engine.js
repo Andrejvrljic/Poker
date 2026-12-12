@@ -138,10 +138,15 @@
   }
   function log(G, s) { G.log.push(s); if (G.log.length > 60) G.log.shift(); }
 
+  // Freie Regel (Standard): setzen/erhöhen schon um die kleinste Münze.
+  // Offizielle Regel (free:false): Mindesteinsatz = Big Blind, Mindesterhöhung = letzte Erhöhung.
+  const isFree = G => G.cfg.free !== false;
+  const minStep = G => (isFree(G) ? G.cfg.den[0] : G.cfg.bb);
+
   function newGame(cfg, players) {
     return {
       v: 1, ph: 'ready', hand: 0,
-      cfg: { den: cfg.den.slice(), col: (cfg.col || []).slice(), sb: cfg.sb, bb: cfg.bb, ante: cfg.ante || 0, inc: cfg.inc || 0 },
+      cfg: { den: cfg.den.slice(), col: (cfg.col || []).slice(), sb: cfg.sb, bb: cfg.bb, ante: cfg.ante || 0, inc: cfg.inc || 0, free: cfg.free !== false },
       P: players.map(p => ({ id: p.id, name: p.name, ch: p.ch.slice(), bet: 0, tot: 0, st: 'in', acted: false, h: [], show: false, hn: '', last: '' })),
       btn: -1, sbI: -1, bbI: -1, turn: -1, board: [], deck: [], curBet: 0, minR: 0, street: 0,
       res: null, log: [], us: -1, undo: null
@@ -197,7 +202,7 @@
     };
     post(G.sbI, c.sb, 'Small Blind');
     post(G.bbI, c.bb, 'Big Blind');
-    G.curBet = c.bb; G.minR = c.bb; G.ph = 'play';
+    G.curBet = c.bb; G.minR = minStep(G); G.ph = 'play';
     G.turn = G.bbI;
     advance(G);
     G.v++;
@@ -222,7 +227,7 @@
     if (nx >= 0) { G.turn = nx; return; }
     // Setzrunde beendet
     G.P.forEach(p => { p.bet = 0; if (p.st === 'in') { p.acted = false; p.last = ''; } });
-    G.curBet = 0; G.minR = G.cfg.bb;
+    G.curBet = 0; G.minR = minStep(G);
     if (G.street >= 3) return showdown(G);
     dealStreet(G);
     if (canAct.length <= 1) {
@@ -339,7 +344,7 @@
         if (p.acted) return 'Erhöhen ist hier nicht erlaubt (nur Mitgehen oder Aussteigen).';
         if (rs < G.minR && !allin) return 'Mindestens auf ' + (G.curBet + G.minR) + ' erhöhen.';
         if (ch) { const test = p.ch.slice(); if (!take(den, test, ch)) return 'Diese Münzen hast du nicht.'; }
-        if (rs >= G.minR) { G.minR = rs; G.P.forEach((q, j) => { if (j !== i && q.st === 'in') q.acted = false; }); }
+        if (rs >= G.minR) { if (!isFree(G)) G.minR = rs; G.P.forEach((q, j) => { if (j !== i && q.st === 'in') q.acted = false; }); }
         label = allin ? 'All-In ' + nb : (G.curBet === 0 ? 'Setzt ' + nb : 'Erhöht auf ' + nb);
         G.curBet = nb;
       } else {

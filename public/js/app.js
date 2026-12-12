@@ -82,7 +82,7 @@ const newCode = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = '';
 const CID = store.get('pk_cid', null) || (() => { const id = 'c' + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 10); store.set('pk_cid', id); return id; })();
 let myName = store.get('pk_name', '');
 
-const DEF = { names: ['Spieler 1', 'Spieler 2'], den: [1, 5, 25, 100, 500], col: [0, 1, 2, 3, 4], same: true, common: [10, 8, 6, 3, 1], per: [], sb: 5, bb: 10, ante: 0, inc: 0, cover: true };
+const DEF = { names: ['Spieler 1', 'Spieler 2'], den: [1, 5, 25, 100, 500], col: [0, 1, 2, 3, 4], same: true, common: [10, 8, 6, 3, 1], per: [], sb: 5, bb: 10, ante: 0, inc: 0, cover: true, free: true };
 let D = Object.assign(JSON.parse(JSON.stringify(DEF)), store.get('pk_draft', {}));
 const saveDraft = () => store.set('pk_draft', D);
 
@@ -653,7 +653,7 @@ $('#modal').addEventListener('click', ev => {
 const HELP = [
   ['Karten', 'Jeder bekommt 2 eigene Karten. Nur du siehst deine. In der Mitte kommen nacheinander 5 Karten für alle dazu: erst 3 (Flop), dann 1 (Turn), dann 1 (River).'],
   ['Wer ist dran?', 'Der Spieler mit dem gelben Namensschild. Unten steht groß „Du bist dran“, sobald du an der Reihe bist.'],
-  ['Setzen', 'Tippe Münzen an – sie landen auf dem Tisch. Gelegte Münzen antippen nimmt sie zurück. Dann „Fertig“ drücken.'],
+  ['Setzen', 'Tippe Münzen an – sie landen auf dem Tisch. Gelegte Münzen antippen nimmt sie zurück. Dann „Fertig“ drücken. Du musst mindestens so viel legen wie der Spieler vor dir – schon eine kleine Münze mehr ist eine Erhöhung.'],
   ['Was „Fertig“ macht', 'Ohne Münzen = Check (nichts setzen). Genau der fehlende Betrag = Mitgehen. Mehr = Erhöhen. Unter „Fertig“ steht immer, was passiert.'],
   ['Aussteigen', 'Du gibst deine Karten ab. Was du schon gesetzt hast, ist weg.'],
   ['Deine Hand', 'Unter deinen Karten steht deine beste Hand (z. B. Straße). Die Karten dazu sind rot umrandet. Das siehst nur du.'],
@@ -728,6 +728,10 @@ function renderSetup() {
     <label class="field"><span>Ante (0 = keine)</span><input type="number" min="0" data-cfg="ante" value="${num(D.ante)}"></label>
     <label class="field"><span>Blinds verdoppeln alle … Hände (0 = nie)</span><input type="number" min="0" data-cfg="inc" value="${num(D.inc)}"></label>
   </div></div>
+  <div class="box"><h3>Setzen &amp; Erhöhen</h3>
+    <label class="chk"><input type="checkbox" data-free ${D.free !== false ? 'checked' : ''}> Schon mit der kleinsten Münze setzen und erhöhen</label>
+    <p class="mut" style="margin:4px 0 0">Man muss nur mindestens so viel legen wie der Spieler davor. Ohne Haken gilt die offizielle Turnierregel: Mindesteinsatz = Big Blind, jede Erhöhung mindestens so groß wie die letzte.</p>
+  </div>
   <div class="errs" id="serr"></div></div>
   <div class="sticky"><button class="btn pri" data-start ${host && pl.length < 2 ? 'disabled' : ''}>Spiel starten</button></div>`;
   $('#setup').innerHTML = html;
@@ -757,7 +761,7 @@ function startGame() {
   if (errs.length) { $('#serr').innerHTML = errs.map(esc).join('<br>'); return; }
   saveDraft();
   const { idx, den, col } = sortedCfg();
-  const cfg = { den, col, sb: num(D.sb), bb: num(D.bb), ante: num(D.ante), inc: num(D.inc) };
+  const cfg = { den, col, sb: num(D.sb), bb: num(D.bb), ante: num(D.ante), inc: num(D.inc), free: D.free !== false };
   const pl = setupPlayers();
   const players = pl.map((p, i) => ({ id: p.id, name: clean(p.name) || 'Spieler ' + (i + 1), ch: idx.map(j => num(countsFor(i)[j])) }));
   if (S.mode === 'host') players.forEach(p => { if (p.id !== CID && !S.guests.has(p.id)) p.offlineAtStart = true; });
@@ -790,6 +794,7 @@ setupEl.addEventListener('input', ev => {
 function updTotals() { setupEl.querySelectorAll('[data-tot]').forEach(el => { el.textContent = E.val(D.den.map(num), countsFor(num(el.dataset.tot))); }); }
 setupEl.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.dataset.free != null) { D.free = t.checked; saveDraft(); }
   if (t.dataset.same != null) { if (!t.checked) D.per = D.per.map(() => D.common.slice()); D.same = t.checked; saveDraft(); renderSetup(); }
 });
 setupEl.addEventListener('click', ev => {
