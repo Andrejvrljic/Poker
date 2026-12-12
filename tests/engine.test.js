@@ -64,3 +64,13 @@ for (let k = 0; k < 300; k++) {
   }
 }
 console.log('Alle Tests bestanden.');
+
+// Beim Showdown decken nur Gewinner auf
+{
+  let g = E.newGame({ den, sb: 5, bb: 10 }, [0, 1].map(i => ({ id: 'p' + i, name: 'P' + i, ch: [0, 0, 0, 10, 0] })));
+  E.startHand(g);
+  for (let k = 0; g.ph === 'play' && k < 20; k++) { let r = E.apply(g, g.turn, { t: 'check' }); if (r.err) r = E.apply(g, g.turn, { t: 'call' }); g = r.G; }
+  const winners = new Set(); g.res.pots.forEach(pt => pt.w.forEach(w => winners.add(w)));
+  g.P.forEach((p, i) => assert.strictEqual(p.show, winners.has(i), 'nur Gewinner zeigen'));
+  console.log('Showdown-Test bestanden.');
+}

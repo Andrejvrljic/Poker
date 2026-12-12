@@ -298,6 +298,10 @@
       const label = ret ? 'bekommt zurück' : (k === 0 ? 'gewinnt' : 'gewinnt Nebenpot');
       log(G, win.map(i => G.P[i].name).join(' & ') + ' ' + label + ' ' + pt.a + (ret ? '' : ' mit ' + G.P[win[0]].hn));
     });
+    // Nur Gewinner decken auf, Verlierer bleiben verdeckt (Muck).
+    const shown = new Set();
+    G.res.pots.forEach(pt => { if (!pt.r) pt.w.forEach(w => shown.add(w)); });
+    G.P.forEach((p, i) => { if (!shown.has(i)) { p.show = false; p.hn = ''; } });
     endHand(G);
   }
 
