@@ -6,7 +6,7 @@ No-Limit Texas Hold'em im Browser für 2 bis 6 Spieler – auf **einem Gerät** 
 
 ## Funktionen
 
-- Komplette Regeln: Small/Big Blind, Ante (optional), Dealer-Button wandert, Heads-up-Sonderregel, Check, Mitgehen, Setzen, Erhöhen (Mindesterhöhung), All-In, unvollständige All-In-Erhöhungen öffnen die Runde nicht neu, Haupt- und Nebenpots, geteilte Pots, Showdown, Burn-Karten, automatisches Aufdecken, wenn alle All-In sind.
+- Komplette Regeln: Small/Big Blind, Ante (optional), Dealer-Button wandert, Heads-up-Sonderregel, Knöpfe Fold / Check / Call / Raise, Setzen, Erhöhen (ab der kleinsten Münze), All-In, unvollständige All-In-Erhöhungen öffnen die Runde nicht neu, Haupt- und Nebenpots, geteilte Pots, Showdown, Burn-Karten, automatisches Aufdecken, wenn alle All-In sind.
 - **Münzen antippen**: Jede angetippte Münze wird auf den Tisch gelegt (der Gegner sieht das live). Antippen der gelegten Münze nimmt sie zurück. Fehlt eine kleine Münze, wird automatisch gewechselt.
 - **Zurücknehmen**: Die letzte Aktion kann zurückgenommen werden, solange der nächste Spieler noch nichts gemacht hat.
 - **Handanzeige**: Deine beste Hand steht groß da (z. B. „Straße“), die Karten dazu sind rot umrandet.

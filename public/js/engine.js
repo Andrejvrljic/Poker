@@ -147,7 +147,7 @@
     return {
       v: 1, ph: 'ready', hand: 0,
       cfg: { den: cfg.den.slice(), col: (cfg.col || []).slice(), sb: cfg.sb, bb: cfg.bb, ante: cfg.ante || 0, inc: cfg.inc || 0, free: cfg.free !== false },
-      P: players.map(p => ({ id: p.id, name: p.name, ch: p.ch.slice(), bet: 0, tot: 0, st: 'in', acted: false, h: [], show: false, hn: '', last: '' })),
+      P: players.map(p => ({ id: p.id, name: p.name, ch: p.ch.slice(), bet: 0, tot: 0, st: 'in', acted: false, h: [], show: false, hn: '', last: '', lk: '' })),
       btn: -1, sbI: -1, bbI: -1, turn: -1, board: [], deck: [], curBet: 0, minR: 0, street: 0,
       res: null, log: [], us: -1, undo: null
     };
@@ -168,7 +168,7 @@
   function startHand(G) {
     const c = G.cfg;
     G.P.forEach((p, i) => {
-      p.bet = 0; p.tot = 0; p.h = []; p.show = false; p.hn = ''; p.last = ''; p.acted = false;
+      p.bet = 0; p.tot = 0; p.h = []; p.show = false; p.hn = ''; p.last = ''; p.lk = ''; p.acted = false;
       p.st = stackOf(G, i) > 0 ? 'in' : 'out';
     });
     const inP = p => p.st === 'in';
@@ -197,12 +197,12 @@
       const p = G.P[i];
       const a = Math.min(amt, stackOf(G, i));
       pay(G, i, a, null, true);
-      p.last = tag + ' ' + a;
+      p.last = tag + ' ' + a; p.lk = 'blind';
       log(G, p.name + ': ' + tag + ' ' + a);
     };
     post(G.sbI, c.sb, 'Small Blind');
     post(G.bbI, c.bb, 'Big Blind');
-    G.curBet = c.bb; G.minR = minStep(G); G.ph = 'play';
+    G.curBet = c.bb; G.minR = minStep(G); G.ph = 'play'; G.la = null;
     G.turn = G.bbI;
     advance(G);
     G.v++;
@@ -226,7 +226,7 @@
     const nx = nextIdx(G, G.turn, (p, j) => need(j));
     if (nx >= 0) { G.turn = nx; return; }
     // Setzrunde beendet
-    G.P.forEach(p => { p.bet = 0; if (p.st === 'in') { p.acted = false; p.last = ''; } });
+    G.P.forEach(p => { p.bet = 0; if (p.st === 'in') { p.acted = false; p.last = ''; p.lk = ''; } });
     G.curBet = 0; G.minR = minStep(G);
     if (G.street >= 3) return showdown(G);
     dealStreet(G);
@@ -319,10 +319,11 @@
   function act(G, i, a) {
     if (G.ph !== 'play' || G.turn !== i) return 'Du bist nicht am Zug.';
     const p = G.P[i], den = G.cfg.den, s = stackOf(G, i), toCall = Math.max(0, G.curBet - p.bet);
-    let amt = 0, ch = null, label = '';
+    let amt = 0, ch = null, label = '', kind = '', by = 0;
+    const before = G.curBet;
     const t = a.t;
-    if (t === 'fold') { p.st = 'fold'; label = 'Aussteigen'; }
-    else if (t === 'check') { if (toCall > 0) return 'Check nicht möglich – es liegt ein Einsatz.'; label = 'Check'; }
+    if (t === 'fold') { p.st = 'fold'; label = 'Fold'; kind = 'fold'; }
+    else if (t === 'check') { if (toCall > 0) return 'Check nicht möglich – es liegt ein Einsatz.'; label = 'Check'; kind = 'check'; }
     else if (t === 'call') { if (toCall <= 0) return 'Nichts zum Mitgehen.'; amt = Math.min(toCall, s); }
     else if (t === 'allin') { amt = p.acted ? Math.min(toCall, s) : s; if (amt <= 0) return 'Nichts zu setzen.'; }
     else if (t === 'put') {
@@ -332,7 +333,7 @@
       } else amt = Math.floor(+a.amt || 0);
       if (amt === 0) {
         if (toCall > 0) return 'Lege Münzen auf den Tisch oder steige aus.';
-        label = 'Check';
+        label = 'Check'; kind = 'check';
       }
     } else return 'Unbekannte Aktion.';
     if (amt > 0) {
@@ -345,15 +346,19 @@
         if (rs < G.minR && !allin) return 'Mindestens auf ' + (G.curBet + G.minR) + ' erhöhen.';
         if (ch) { const test = p.ch.slice(); if (!take(den, test, ch)) return 'Diese Münzen hast du nicht.'; }
         if (rs >= G.minR) { if (!isFree(G)) G.minR = rs; G.P.forEach((q, j) => { if (j !== i && q.st === 'in') q.acted = false; }); }
-        label = allin ? 'All-In ' + nb : (G.curBet === 0 ? 'Setzt ' + nb : 'Erhöht auf ' + nb);
+        by = nb - G.curBet;
+        kind = allin ? 'allin' : (G.curBet === 0 ? 'bet' : 'raise');
+        label = allin ? 'All-In ' + nb : (G.curBet === 0 ? 'Bet ' + nb : 'Raise auf ' + nb + ' (+' + by + ')');
         G.curBet = nb;
       } else {
         if (ch) { const test = p.ch.slice(); if (!take(den, test, ch)) return 'Diese Münzen hast du nicht.'; }
-        label = allin ? 'All-In ' + nb : 'Geht mit ' + amt;
+        kind = allin ? 'allin' : 'call';
+        label = allin ? 'All-In ' + nb : 'Call ' + amt;
       }
       pay(G, i, amt, ch, true);
     }
-    p.acted = true; p.last = label;
+    p.acted = true; p.last = label; p.lk = kind;
+    G.la = { i, k: kind, amt, to: p.bet, by, from: before, s: G.street };
     log(G, p.name + ': ' + label);
     advance(G);
     return null;

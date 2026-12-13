@@ -244,8 +244,8 @@ const isOwner = () => S.mode === 'local' || S.mode === 'host';
 function pubState(G) {
   return {
     v: G.v, ph: G.ph, hand: G.hand, cfg: G.cfg, btn: G.btn, sbI: G.sbI, bbI: G.bbI, turn: G.turn, board: G.board,
-    curBet: G.curBet, minR: G.minR, street: G.street, res: G.res, us: G.us, log: G.log.slice(-6),
-    P: G.P.map(p => ({ id: p.id, name: p.name, ch: p.ch, bet: p.bet, tot: p.tot, st: p.st, acted: p.acted, last: p.last, show: p.show, hn: p.hn, h: p.show ? p.h : [] }))
+    curBet: G.curBet, minR: G.minR, street: G.street, res: G.res, us: G.us, la: G.la || null, log: G.log.slice(-6),
+    P: G.P.map(p => ({ id: p.id, name: p.name, ch: p.ch, bet: p.bet, tot: p.tot, st: p.st, acted: p.acted, last: p.last, lk: p.lk || '', show: p.show, hn: p.hn, h: p.show ? p.h : [] }))
   };
 }
 
@@ -254,6 +254,9 @@ function render() {
   const G = view();
   if (!G || !G.P) return;
   if (S.rHand !== G.hand) { S.rHand = G.hand; S.rBoard = 0; S.lastCat = -1; }
+  const lk = G.la ? G.hand + ':' + G.la.i + ':' + G.la.k + ':' + G.la.to + ':' + G.la.s : '';
+  S.laFlash = !!lk && S.laKey !== undefined && lk !== S.laKey;
+  S.laKey = lk;
   renderTable(G); renderBar(G); renderPanel(G);
   if (G.board.length > S.rBoard) Snd.play('card');
   S.rBoard = G.board.length;
@@ -281,9 +284,31 @@ function handInfo(G) {
   return { ring, win, mine };
 }
 
-function lastAction(G) {
-  const l = (G.log || []).slice().reverse().find(x => typeof x === 'string' && x[0] !== '—');
-  return l ? String(l) : '';
+const STREET = ['Vor dem Flop', 'Flop', 'Turn', 'River'];
+// Letzte Aktion als gut lesbarer Hinweis: wer, was (Check/Call/Raise/Fold) und wie viel.
+function actInfo(G) {
+  const la = G.la, me = mySeat();
+  if (!la || !G.P[la.i]) return null;
+  const you = la.i === me && S.mode !== 'local';
+  const n = you ? 'Du' : esc(G.P[la.i].name);
+  let big = '', small = '';
+  const k = la.k;
+  if (k === 'check') { big = you ? 'Du hast gecheckt' : n + ' hat gecheckt'; small = 'Check ✓ – nichts gesetzt'; }
+  else if (k === 'call') { big = (you ? 'Du gehst mit ' : n + ' geht mit ') + num(la.amt); small = 'Call – gleich viel wie vorher gesetzt'; }
+  else if (k === 'bet') { big = (you ? 'Du setzt ' : n + ' setzt ') + num(la.to); small = 'Bet – erster Einsatz in dieser Runde'; }
+  else if (k === 'raise') { big = (you ? 'Du erhöhst um ' : n + ' erhöht um ') + num(la.by) + ' auf ' + num(la.to); small = 'Raise – vorher lagen ' + num(la.from); }
+  else if (k === 'allin') { big = (you ? 'Du gehst All-In: ' : n + ' geht All-In: ') + num(la.to); small = num(la.by) > 0 ? 'Damit um ' + num(la.by) + ' erhöht' : 'Alle restlichen Chips'; }
+  else if (k === 'fold') { big = you ? 'Du bist ausgestiegen' : n + ' ist ausgestiegen'; small = 'Fold – spielt diese Hand nicht mehr mit'; }
+  else return null;
+  const old = num(la.s) !== num(G.street);
+  return { k, big, small, old, st: STREET[Math.min(3, num(la.s))] };
+}
+function actBanner(G) {
+  if (G.ph !== 'play') return '';
+  const a = actInfo(G);
+  if (!a) return '';
+  if (a.old) return `<div class="actb k-none"><b>${STREET[Math.min(3, num(G.street))]}: noch keine Aktion</b><small>Davor (${a.st}): ${a.big}</small></div>`;
+  return `<div class="actb k-${a.k}${S.laFlash ? ' flash' : ''}"><b>${a.big}</b><small>${a.small}</small></div>`;
 }
 
 function renderTable(G) {
@@ -303,8 +328,9 @@ function renderTable(G) {
   }
   const st = Math.min(3, num(G.street));
   const steps = ['Vor dem Flop', 'Flop', 'Turn', 'River'].map((x, k) => `<span class="${G.ph === 'play' && k === st ? 'so' : (k < st || G.ph !== 'play' ? 'sd' : '')}">${x}</span>`).join('<i>›</i>');
-  const la = G.ph === 'play' ? lastAction(G) : (G.res && G.res.sd ? 'Showdown' : 'Hand vorbei');
-  h += `<div class="center"><div class="pot">${pot > 0 ? pileAmt(cfg, pot) : ''}<span class="amt">Pot ${potAll}</span></div><div class="board">${board}</div><div class="steps">${steps}</div>${la ? `<div class="lastact">${esc(la)}</div>` : ''}</div>`;
+  const ai = G.ph === 'play' ? actInfo(G) : null;
+  const la = G.ph === 'play' ? (ai && !ai.old ? ai.big.replace(/<[^>]*>/g, '') : '') : (G.res && G.res.sd ? 'Showdown' : 'Hand vorbei');
+  h += `<div class="center"><div class="pot">${pot > 0 ? pileAmt(cfg, pot) : ''}<span class="amt">Pot ${potAll}</span></div><div class="board">${board}</div><div class="steps">${steps}</div>${la ? `<div class="lastact${ai ? ' k-' + ai.k : ''}">${la}</div>` : ''}</div>`;
   const felt = $('#felt');
   const W = felt.clientWidth || 360, H = felt.clientHeight || 320, cx = W / 2, cy = H / 2;
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -315,7 +341,7 @@ function renderTable(G) {
     const cls = ['seat'];
     let ps = '';
     if (G.ph === 'play' && G.turn === i) { cls.push('turn'); ps = 'ist dran'; }
-    if (p.st === 'fold') { cls.push('fold'); ps = 'ausgestiegen'; }
+    if (p.st === 'fold') { cls.push('fold'); ps = ''; }
     if (p.st === 'out') { cls.push('out'); ps = 'raus'; }
     if (p.st === 'allin') ps = 'All-In';
     if (off.indexOf(i) >= 0) ps = 'offline';
@@ -326,7 +352,7 @@ function renderTable(G) {
     else if (i !== me && (p.st === 'in' || p.st === 'allin') && G.hand > 0) cards = cardHTML(null) + cardHTML(null);
     let tag = '';
     if (G.ph === 'end' && win.has(i) && p.show && p.hn) tag = `<span class="tag hn">${esc(p.hn)}</span>`;
-    else if (G.ph === 'play' && p.last && p.st !== 'fold') tag = `<span class="tag">${esc(p.last)}</span>`;
+    else if (G.ph === 'play' && p.last) tag = `<span class="tag k-${esc(p.lk || 'blind')}${S.laFlash && G.la && G.la.i === i ? ' flash' : ''}">${esc(p.last)}</span>`;
     const stack = E.val(cfg.den, p.ch);
     h += `<div class="${cls.join(' ')}" style="left:${sx}px;top:${sy}px"><div class="sc">${cards}</div><div class="plate"><span class="nm">${isMe ? 'Du' : esc(p.name)}</span><span class="stk">${stack} Chips</span>${ps ? `<span class="ps">${ps}</span>` : ''}</div>${tag}</div>`;
     // Einsatz zwischen Sitz und Tischmitte
@@ -372,19 +398,19 @@ function stagedSim(G, me) {
   return rem;
 }
 
-// Was passiert, wenn man „Fertig“ drückt?
+// Was passiert beim Bestätigen im Raise-Bereich?
 function doneInfo(G, p, amt, stack) {
   const toCall = Math.max(0, num(G.curBet) - num(p.bet)), nb = num(p.bet) + amt;
-  if (amt === 0) return toCall === 0 ? { ok: true, sub: 'Check – nichts setzen', t: 'check' } : { ok: false, sub: 'Lege erst Münzen' };
+  if (amt === 0) return { ok: false, sub: 'Tippe oben Münzen an' };
   if (amt === stack) {
     if (nb > num(G.curBet) && p.acted) return { ok: false, sub: 'Nur Mitgehen erlaubt' };
     return { ok: true, sub: 'All-In mit ' + amt };
   }
   if (nb < num(G.curBet)) return { ok: false, sub: 'Es fehlen noch ' + (num(G.curBet) - nb) };
-  if (nb === num(G.curBet)) return { ok: true, sub: 'Mitgehen mit ' + amt };
-  if (p.acted) return { ok: false, sub: 'Erhöhen nicht erlaubt – lege genau ' + toCall };
+  if (nb === num(G.curBet)) return { ok: false, sub: 'Das ist nur Call – leg mehr dazu' };
+  if (p.acted) return { ok: false, sub: 'Erhöhen hier nicht erlaubt' };
   if (nb - num(G.curBet) < num(G.minR)) return { ok: false, sub: 'Zum Erhöhen mind. ' + (num(G.curBet) + num(G.minR) - num(p.bet)) + ' legen' };
-  return { ok: true, sub: num(G.curBet) === 0 ? 'Setzen: ' + amt : 'Erhöhen auf ' + nb };
+  return { ok: true, sub: num(G.curBet) === 0 ? 'Bet ' + amt : 'Raise auf ' + nb + ' (+' + (nb - num(G.curBet)) + ')' };
 }
 
 function renderCover(G) {
@@ -447,7 +473,7 @@ function renderPanel(G) {
   const stack = E.val(den, p.ch), toCall = Math.max(0, num(G.curBet) - num(p.bet));
   const pend = S.mode === 'guest' && S.pendV >= 0;
   const myTurn = G.ph === 'play' && G.turn === me && !pend && p.st === 'in';
-  if (!myTurn) S.want = null;
+  if (!myTurn) { S.want = null; S.rz = false; S.foldAsk = false; }
   const who = S.mode === 'local' ? esc(p.name) + ', du' : 'Du';
 
   // Wer ist dran – und was ist zu tun?
@@ -456,15 +482,16 @@ function renderPanel(G) {
   else if (pend) { bar = 'Wird gesendet …'; }
   else if (myTurn) {
     bar = who + ' bist dran';
-    if (toCall === 0) sub = 'Niemand hat gesetzt. Drück „Fertig“ ohne Münzen zum Checken – oder lege Münzen zum Setzen.';
-    else if (stack <= toCall) sub = `Zum Mitgehen bräuchtest du ${toCall}. Du hast ${stack}: Lege alles (All-In) oder steige aus.`;
-    else sub = `Zum Mitgehen musst du <b>${toCall}</b> legen. Mehr legen = erhöhen.`;
+    if (S.rz) sub = toCall > 0 ? `Die ${toCall} zum Mitgehen liegen schon. Tippe Münzen dazu – das ist deine Erhöhung.` : 'Tippe die Münzen an, die du setzen willst.';
+    else if (toCall === 0) sub = 'Wähle: <b>Check</b> (nichts setzen), <b>Raise</b> (setzen) oder <b>Fold</b>.';
+    else if (stack <= toCall) sub = `Zum Mitgehen bräuchtest du ${toCall}, du hast ${stack}: All-In oder Fold.`;
+    else sub = `Wähle: <b>Call ${toCall}</b> (mitgehen), <b>Raise</b> (erhöhen) oder <b>Fold</b>.`;
   } else if (p.st === 'fold') { bar = 'Du bist ausgestiegen'; sub = 'Warte auf die nächste Hand.'; }
   else if (p.st === 'allin') { bar = 'Du bist All-In'; sub = 'Du musst nichts mehr tun. Die Karten kommen von selbst.'; }
   else if (G.turn >= 0 && G.P[G.turn]) { bar = esc(G.P[G.turn].name) + ' ist dran'; sub = 'Warte, bis du dran bist.'; }
   else bar = 'Einen Moment …';
-  const la = lastAction(G);
-  h += `<div class="info2"><b>${['Vor dem Flop', 'Flop', 'Turn', 'River'][Math.min(3, num(G.street))]}</b>${la ? ' · Zuletzt: ' + esc(la) : ''}</div>`;
+  h += `<div class="info2"><b>${STREET[Math.min(3, num(G.street))]}</b> · Pot ${G.P.reduce((a, q) => a + num(q.tot), 0)}</div>`;
+  h += actBanner(G);
   h += `<div class="turnbar ${myTurn ? 'mine' : ''}">${bar}</div>${sub ? `<p class="sub">${sub}</p>` : ''}`;
   if (S.mode === 'host' && G.turn >= 0 && G.turn !== me && G.P[G.turn] && !S.guests.has(G.P[G.turn].id)) {
     h += `<button class="btn sm" data-a="forseat">${esc(G.P[G.turn].name)} ist offline: für ${esc(G.P[G.turn].name)} ${num(G.curBet) - num(G.P[G.turn].bet) > 0 ? 'aussteigen' : 'checken'}</button>`;
@@ -473,27 +500,38 @@ function renderPanel(G) {
   h += holeBlock(G, mine);
 
   if (myTurn) {
-    const rem = stagedSim(G, me);
-    const amt = S.want ? E.val(den, S.want) : 0;
-    h += '<div class="tray">' + den.map((d, j) => {
-      const t = rem.slice(), unit = den.map((x, k) => (k === j ? 1 : 0));
-      const can = E.take(den, t, unit);
-      return `<button class="chip" data-a="tap" data-j="${j}" style="${chipStyle(cfg.col, j)}" ${can ? '' : 'disabled'} aria-label="Münze ${d} legen"><span>${chipLabel(d)}</span><em>${num(rem[j])}</em></button>`;
-    }).join('') + '</div>';
-    let stg;
-    if (amt > 0) {
-      stg = '<span class="lbl2">Gelegt:</span>' + den.map((d, j) => (S.want[j] > 0 ? `<button class="chip" data-a="untap" data-j="${j}" style="${chipStyle(cfg.col, j)}" aria-label="Münze ${d} zurücknehmen"><span>${chipLabel(d)}</span>${S.want[j] > 1 ? `<em>${S.want[j]}</em>` : ''}</button>` : '')).join('') + `<span class="sum">${amt}</span>`;
-    } else stg = '<span class="lbl2">Tippe oben auf Münzen, um sie hierhin zu legen. Antippen hier nimmt sie zurück.</span>';
-    h += `<div class="staged">${stg}</div>`;
     const canR = !p.acted && stack > toCall;
-    const help = [];
-    if (toCall > 0 && stack > toCall) help.push(`<button class="btn sm" data-a="q" data-q="call">Passend legen (${toCall})</button>`);
-    if (canR) help.push(`<button class="btn sm" data-a="q" data-q="min">${num(G.curBet) === 0 ? 'Mindesteinsatz' : 'Mindesterhöhung'} (${Math.min(stack, toCall + num(G.minR))})</button>`);
-    help.push(`<button class="btn sm" data-a="q" data-q="all">Alles (${stack})</button>`);
-    if (amt > 0) help.push('<button class="btn sm" data-a="clear">Alles zurücknehmen</button>');
-    h += `<div class="quick">${help.join('')}</div>`;
-    const di = doneInfo(G, p, amt, stack);
-    h += `<div class="acts ${toCall > 0 ? '' : 'one'}">${toCall > 0 ? '<button class="btn red" data-a="fold">Aussteigen</button>' : ''}<button class="btn pri done" data-a="done" ${di.ok ? '' : 'disabled'}>Fertig<small>${esc(di.sub)}</small></button></div>`;
+    if (!S.rz) {
+      const fold = `<button class="btn act k-fold" data-a="fold">Fold<small>${S.foldAsk ? 'Sicher? Check kostet nichts' : 'aussteigen'}</small></button>`;
+      let mid;
+      if (toCall === 0) mid = '<button class="btn act k-check" data-a="check">Check<small>nichts setzen</small></button>';
+      else if (stack <= toCall) mid = `<button class="btn act k-allin" data-a="allin">All-In ${stack}<small>alles mitgehen</small></button>`;
+      else mid = `<button class="btn act k-call" data-a="call">Call ${toCall}<small>mitgehen</small></button>`;
+      const rz = `<button class="btn act k-raise" data-a="raise" ${canR ? '' : 'disabled'}>Raise<small>${canR ? (num(G.curBet) === 0 ? 'setzen' : 'erhöhen') : (p.acted ? 'hier nicht erlaubt' : 'zu wenig Chips')}</small></button>`;
+      h += `<div class="acts acts3">${fold}${mid}${rz}</div>`;
+    } else {
+      const rem = stagedSim(G, me);
+      const amt = S.want ? E.val(den, S.want) : 0;
+      const nb = num(p.bet) + amt, by = Math.max(0, nb - num(G.curBet));
+      h += `<div class="rzhead"><span>${num(G.curBet) === 0 ? 'Bet – wie viel?' : 'Raise – um wie viel?'}</span><b>${by > 0 ? (num(G.curBet) === 0 ? 'Bet ' + nb : '+' + by + ' → auf ' + nb) : '—'}</b></div>`;
+      h += '<div class="tray">' + den.map((d, j) => {
+        const t = rem.slice(), unit = den.map((x, k) => (k === j ? 1 : 0));
+        const can = E.take(den, t, unit);
+        return `<button class="chip" data-a="tap" data-j="${j}" style="${chipStyle(cfg.col, j)}" ${can ? '' : 'disabled'} aria-label="Münze ${d} legen"><span>${chipLabel(d)}</span><em>${num(rem[j])}</em></button>`;
+      }).join('') + '</div>';
+      let stg;
+      if (amt > 0) stg = '<span class="lbl2">Gelegt:</span>' + den.map((d, j) => (S.want[j] > 0 ? `<button class="chip" data-a="untap" data-j="${j}" style="${chipStyle(cfg.col, j)}" aria-label="Münze ${d} zurücknehmen"><span>${chipLabel(d)}</span>${S.want[j] > 1 ? `<em>${S.want[j]}</em>` : ''}</button>` : '')).join('') + `<span class="sum">${amt}</span>`;
+      else stg = '<span class="lbl2">Tippe oben auf Münzen. Antippen hier nimmt sie zurück.</span>';
+      h += `<div class="staged">${stg}</div>`;
+      const potAll = G.P.reduce((a, q) => a + num(q.tot), 0);
+      const help = [`<button class="btn sm" data-a="q" data-q="min">Min (${Math.min(stack, toCall + num(G.minR))})</button>`];
+      if (potAll > 0) help.push(`<button class="btn sm" data-a="q" data-q="half">½ Pot</button>`, `<button class="btn sm" data-a="q" data-q="pot">Pot</button>`);
+      help.push(`<button class="btn sm" data-a="q" data-q="all">All-In (${stack})</button>`);
+      if (amt > 0) help.push('<button class="btn sm" data-a="clear">Zurücknehmen</button>');
+      h += `<div class="quick">${help.join('')}</div>`;
+      const di = doneInfo(G, p, amt, stack);
+      h += `<div class="acts"><button class="btn" data-a="rzback">Zurück</button><button class="btn pri done" data-a="done" ${di.ok ? '' : 'disabled'}>${di.ok ? esc(di.sub) + ' ✓' : 'Bestätigen'}<small>${di.ok ? 'Tippen zum Bestätigen' : esc(di.sub)}</small></button></div>`;
+    }
   }
   if (S.mode === 'local') {
     if (G.us >= 0 && G.us !== G.turn && G.P[G.us]) h += `<button class="btn sm" data-a="undo" data-seat="${num(G.us)}">${esc(G.P[G.us].name)}: letzte Aktion zurücknehmen</button>`;
@@ -538,7 +576,12 @@ function quickAmount(G, me, q) {
   let amt;
   if (q === 'all') amt = stack;
   else if (q === 'call') amt = toCall;
-  else amt = toCall + G.minR;
+  else if (q === 'half' || q === 'pot') {
+    const potAll = G.P.reduce((a, x) => a + x.tot, 0) + toCall;
+    let r = q === 'pot' ? potAll : Math.floor(potAll / 2);
+    r = Math.max(G.minR, Math.floor(r / den[0]) * den[0]);
+    amt = toCall + r;
+  } else amt = toCall + G.minR;
   if (amt > stack) amt = stack;
   const c = p.ch.slice();
   const t = E.payAmount(den, c, amt);
@@ -557,7 +600,7 @@ document.addEventListener('click', ev => {
   if (!btn || btn.disabled) return;
   const G = view(); if (!G) return;
   const a = btn.dataset.a, me = mySeat();
-  if (a === 'reveal') { S.viewer = G.turn; S.lastCat = -1; render(); return; }
+  if (a === 'reveal') { S.viewer = G.turn; S.lastCat = -1; S.rz = false; S.foldAsk = false; render(); return; }
   if (a === 'next') { doAct({ t: 'next' }, me >= 0 ? me : 0); return; }
   if (a === 'newgame') { closeModal(); newGame(); return; }
   if (a === 'undo') { doAct({ t: 'undo' }, btn.dataset.seat != null ? num(btn.dataset.seat) : me); return; }
@@ -578,10 +621,24 @@ document.addEventListener('click', ev => {
   }
   if (a === 'clear') { S.want = null; sendStaged(); render(); return; }
   if (a === 'q') { const t = quickAmount(G, me, btn.dataset.q); if (t) { S.want = t; Snd.play('chip'); sendStaged(); render(); } return; }
-  if (a === 'fold') { doAct({ t: 'fold' }); return; }
+  if (a === 'fold') {
+    if (G.curBet - G.P[me].bet <= 0 && !S.foldAsk) { S.foldAsk = true; render(); return; }
+    S.foldAsk = false; S.rz = false; doAct({ t: 'fold' }); return;
+  }
+  if (a === 'check') { S.rz = false; S.foldAsk = false; doAct({ t: 'check' }); return; }
+  if (a === 'call') { S.rz = false; S.foldAsk = false; doAct({ t: 'call' }); return; }
+  if (a === 'allin') { S.rz = false; S.foldAsk = false; doAct({ t: 'allin' }); return; }
+  if (a === 'raise') {
+    S.rz = true; S.foldAsk = false;
+    const toCall = Math.max(0, G.curBet - G.P[me].bet);
+    S.want = toCall > 0 ? quickAmount(G, me, 'call') : null;
+    Snd.play('chip'); sendStaged(); render(); return;
+  }
+  if (a === 'rzback') { S.rz = false; S.want = null; sendStaged(); render(); return; }
   if (a === 'done') {
     const amt = S.want ? E.val(den, S.want) : 0;
-    if (amt === 0) doAct({ t: 'check' }); else doAct({ t: 'put', ch: S.want.slice() });
+    if (amt === 0) return;
+    S.rz = false; doAct({ t: 'put', ch: S.want.slice() });
   }
 });
 
@@ -653,9 +710,10 @@ $('#modal').addEventListener('click', ev => {
 const HELP = [
   ['Karten', 'Jeder bekommt 2 eigene Karten. Nur du siehst deine. In der Mitte kommen nacheinander 5 Karten für alle dazu: erst 3 (Flop), dann 1 (Turn), dann 1 (River).'],
   ['Wer ist dran?', 'Der Spieler mit dem gelben Namensschild. Unten steht groß „Du bist dran“, sobald du an der Reihe bist.'],
-  ['Setzen', 'Tippe Münzen an – sie landen auf dem Tisch. Gelegte Münzen antippen nimmt sie zurück. Dann „Fertig“ drücken. Du musst mindestens so viel legen wie der Spieler vor dir – schon eine kleine Münze mehr ist eine Erhöhung.'],
-  ['Was „Fertig“ macht', 'Ohne Münzen = Check (nichts setzen). Genau der fehlende Betrag = Mitgehen. Mehr = Erhöhen. Unter „Fertig“ steht immer, was passiert.'],
-  ['Aussteigen', 'Du gibst deine Karten ab. Was du schon gesetzt hast, ist weg.'],
+  ['Deine Knöpfe', 'Wenn du dran bist, wählst du: Fold (rot) = aussteigen, Check (blau) = nichts setzen, Call (grün) = gleich viel wie der Gegner legen, Raise (orange) = erhöhen.'],
+  ['Raise', 'Nach „Raise“ liegt der Betrag zum Mitgehen schon bereit. Tippe Münzen dazu – das ist deine Erhöhung. Gelegte Münzen antippen nimmt sie zurück. Schon die kleinste Münze mehr reicht. Dann unten bestätigen.'],
+  ['Was hat der Gegner gemacht?', 'Über „Du bist dran“ steht farbig die letzte Aktion, z. B. „Max erhöht um 100 auf 150“ oder „Max hat gecheckt“. Am Sitz jedes Spielers steht dasselbe als farbiges Schild.'],
+  ['Fold', 'Du gibst deine Karten ab. Was du schon gesetzt hast, ist weg. Wenn du kostenlos checken könntest, fragt das Spiel einmal nach.'],
   ['Deine Hand', 'Unter deinen Karten steht deine beste Hand (z. B. Straße). Die Karten dazu sind rot umrandet. Das siehst nur du.'],
   ['Gewinnen', 'Die beste Hand aus 5 der 7 Karten gewinnt den Pot. Am Ende deckt nur der Gewinner seine Karten auf. Oder alle anderen steigen aus.'],
   ['Vertippt?', 'Solange der Nächste noch nichts gemacht hat, kannst du deine letzte Aktion zurücknehmen.']

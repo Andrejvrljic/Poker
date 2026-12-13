@@ -99,3 +99,18 @@ console.log('Alle Tests bestanden.');
   assert(E.apply(E.clone(g), g.turn, { t: 'put', ch: [5, 0, 0, 0, 0] }).err, 'Einsatz unter Big Blind muss verboten sein');
   console.log('Offizielle-Regel-Test bestanden.');
 }
+// Letzte Aktion (für die Anzeige Check / Call / Raise / Fold)
+{
+  const d10 = [10, 50, 100, 500];
+  let g = E.newGame({ den: d10, sb: 10, bb: 20 }, [0, 1].map(i => ({ id: 'p' + i, name: 'P' + i, ch: [10, 10, 10, 2] })));
+  E.startHand(g);
+  assert.strictEqual(g.la, null);
+  const a = g.turn;
+  g = E.apply(g, a, { t: 'call' }).G; assert.deepStrictEqual([g.la.i, g.la.k, g.la.amt], [a, 'call', 10]);
+  g = E.apply(g, g.turn, { t: 'check' }).G; assert.strictEqual(g.la.k, 'check');
+  g = E.apply(g, g.turn, { t: 'put', ch: [0, 1, 0, 0] }).G; assert.deepStrictEqual([g.la.k, g.la.to], ['bet', 50]);
+  g = E.apply(g, g.turn, { t: 'put', ch: [0, 1, 1, 0] }).G; assert.deepStrictEqual([g.la.k, g.la.to, g.la.by, g.la.from], ['raise', 150, 100, 50]);
+  assert.strictEqual(g.P[g.la.i].lk, 'raise');
+  g = E.apply(g, g.turn, { t: 'fold' }).G; assert.strictEqual(g.la.k, 'fold');
+  console.log('Aktions-Anzeige-Test bestanden.');
+}
